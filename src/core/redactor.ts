@@ -82,8 +82,8 @@ const PREFIXED_SECRET_PATTERNS: readonly RegExp[] = [
   /^([ \t]*(?:export\s+)?[A-Z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|PWD|CREDENTIAL)[A-Z0-9_]*\s*=\s*)[^\s"'#]{6,}/gm
 ];
 
-const PRIVATE_KEY_BLOCK =
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g;
+const PRIVATE_KEY_BEGIN = /-----BEGIN [A-Z ]*PRIVATE KEY-----/g;
+const PRIVATE_KEY_END = /-----END [A-Z ]*PRIVATE KEY-----/g;
 
 const MAC_PATTERN =
   /\b(?:[0-9A-Fa-f]{2}([:-]))(?:[0-9A-Fa-f]{2}\1){4}[0-9A-Fa-f]{2}\b|\b[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}\b/g;
@@ -106,12 +106,7 @@ const IGNORED_IPS = new Set(['0.0.0.0', '127.0.0.1', '255.255.255.255', '::', ':
  */
 export function redactSensitive(text: string): RedactResult {
   const counts = emptyRedactionCounts();
-  let out = text;
-
-  out = out.replace(PRIVATE_KEY_BLOCK, () => {
-    counts.secrets++;
-    return PLACEHOLDER.privateKey;
-  });
+  let out = redactPrivateKeys(text, () => counts.secrets++);
 
   for (const pattern of KNOWN_SECRET_PATTERNS) {
     out = out.replace(pattern, () => {
@@ -159,4 +154,29 @@ export function redactSensitive(text: string): RedactResult {
   });
 
   return { text: out, counts };
+}
+
+/**
+ * Replaces every private key block (a BEGIN line through the next END line).
+ *
+ * A single lazy `BEGIN[\s\S]*?END` regex scans to the end of the text for each
+ * BEGIN line that has no END, which is quadratic. Searching for the END line
+ * separately stops at the first BEGIN without one: no later BEGIN can have an
+ * END either.
+ */
+function redactPrivateKeys(text: string, onMasked: () => void): string {
+  let out = '';
+  let copiedUpTo = 0;
+  PRIVATE_KEY_BEGIN.lastIndex = 0;
+  for (let begin = PRIVATE_KEY_BEGIN.exec(text); begin; begin = PRIVATE_KEY_BEGIN.exec(text)) {
+    PRIVATE_KEY_END.lastIndex = PRIVATE_KEY_BEGIN.lastIndex;
+    if (!PRIVATE_KEY_END.exec(text)) {
+      break;
+    }
+    out += text.slice(copiedUpTo, begin.index) + PLACEHOLDER.privateKey;
+    onMasked();
+    copiedUpTo = PRIVATE_KEY_END.lastIndex;
+    PRIVATE_KEY_BEGIN.lastIndex = copiedUpTo;
+  }
+  return out + text.slice(copiedUpTo);
 }

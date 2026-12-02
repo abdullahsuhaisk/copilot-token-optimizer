@@ -30,7 +30,7 @@ export interface CumulativeStats {
   totalOptimizedTokens: number;
   /** Sum of saved tokens across all calls. */
   totalSavedTokens: number;
-  /** Estimated GitHub AI Credits saved, using the configured input token price. */
+  /** Estimated GitHub AI Credits saved: `totalSavedTokens` at the current input price. */
   totalEstimatedSavedAICredits: number;
   /** Calls with complete textual tool-reply measurements. */
   responseCalls: number;
@@ -40,7 +40,7 @@ export interface CumulativeStats {
   totalResponseTokens: number;
   /** Net tokens saved after accounting for the complete textual tool reply. */
   totalNetSavedTokens: number;
-  /** Estimated credits saved after accounting for the complete textual tool reply. */
+  /** Estimated credits saved: `totalNetSavedTokens` at the current input price. */
   totalEstimatedNetSavedAICredits: number;
   /** Sensitive values masked across all calls, per category. */
   redactions: RedactionCounts;
@@ -68,7 +68,7 @@ export function emptyStats(): CumulativeStats {
  * missing or unreadable so first-run and transient errors degrade gracefully.
  *
  * @param filePath                Absolute path to the stats JSON file.
- * @param inputPricePerMillionUsd Used to estimate credits for files written before credits were tracked.
+ * @param inputPricePerMillionUsd Price the AI-credit estimates are computed with.
  */
 export async function readStats(
   filePath: string,
@@ -84,12 +84,18 @@ export async function readStats(
         Object.assign(stats, { [key]: value });
       }
     }
-    if (typeof parsed.totalEstimatedSavedAICredits !== 'number') {
-      stats.totalEstimatedSavedAICredits = estimateSavedAICredits(
-        stats.totalSavedTokens,
-        inputPricePerMillionUsd
-      );
-    }
+    // Credits are always derived from the token totals at the reader's current
+    // price, so a change to the price setting applies at once and matches the
+    // single "estimate rate" the reports print. (The stored credit fields are
+    // kept only for older versions of the extension that read the same file.)
+    stats.totalEstimatedSavedAICredits = estimateSavedAICredits(
+      stats.totalSavedTokens,
+      inputPricePerMillionUsd
+    );
+    stats.totalEstimatedNetSavedAICredits = estimateSavedAICredits(
+      stats.totalNetSavedTokens,
+      inputPricePerMillionUsd
+    );
     stats.redactions = { ...stats.redactions, ...parsed.redactions };
     return stats;
   } catch {
@@ -132,22 +138,23 @@ function addRecord(
   const hasReply = record.responseTokens !== undefined;
   const replyTokens = record.responseTokens ?? 0;
   const netSavedTokens = hasReply ? record.rawTokens - replyTokens : 0;
+  const totalSavedTokens = current.totalSavedTokens + record.savedTokens;
+  const totalNetSavedTokens = current.totalNetSavedTokens + netSavedTokens;
 
   return {
     calls: current.calls + 1,
     totalRawTokens: current.totalRawTokens + record.rawTokens,
     totalOptimizedTokens: current.totalOptimizedTokens + record.optimizedTokens,
-    totalSavedTokens: current.totalSavedTokens + record.savedTokens,
-    totalEstimatedSavedAICredits:
-      current.totalEstimatedSavedAICredits +
-      estimateSavedAICredits(record.savedTokens, inputPricePerMillionUsd),
+    totalSavedTokens,
+    totalEstimatedSavedAICredits: estimateSavedAICredits(totalSavedTokens, inputPricePerMillionUsd),
     responseCalls: current.responseCalls + (hasReply ? 1 : 0),
     totalResponseInputTokens: current.totalResponseInputTokens + (hasReply ? record.rawTokens : 0),
     totalResponseTokens: current.totalResponseTokens + replyTokens,
-    totalNetSavedTokens: current.totalNetSavedTokens + netSavedTokens,
-    totalEstimatedNetSavedAICredits:
-      current.totalEstimatedNetSavedAICredits +
-      estimateSavedAICredits(netSavedTokens, inputPricePerMillionUsd),
+    totalNetSavedTokens,
+    totalEstimatedNetSavedAICredits: estimateSavedAICredits(
+      totalNetSavedTokens,
+      inputPricePerMillionUsd
+    ),
     redactions: addRedactionCounts(current.redactions, redactions)
   };
 }

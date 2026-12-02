@@ -70,6 +70,19 @@ describe('redactSensitive', () => {
     expect(counts.secrets).toBe(1);
     expect(counts.email).toBe(1);
   });
+
+  it('masks each complete private key block and leaves an unterminated one alone', () => {
+    const block = (name: string) =>
+      `-----BEGIN ${name}PRIVATE KEY-----\nMIIabc\n-----END ${name}PRIVATE KEY-----`;
+    const input = [block('RSA '), 'between', block(''), '-----BEGIN PRIVATE KEY-----', 'tail'].join('\n');
+
+    const { text, counts } = redactSensitive(input);
+
+    expect(text).toBe(
+      [PLACEHOLDER.privateKey, 'between', PLACEHOLDER.privateKey, '-----BEGIN PRIVATE KEY-----', 'tail'].join('\n')
+    );
+    expect(counts.secrets).toBe(2);
+  });
 });
 
 describe('redactSensitive - bounded patterns', () => {
@@ -96,7 +109,8 @@ describe('redactSensitive - bounded patterns', () => {
   it.each([
     ['a long dotted run', 'a.'.repeat(50_000)],
     ['a long dashed run', 'a-'.repeat(50_000)],
-    ['a long run of blank lines', '\n'.repeat(100_000)]
+    ['a long run of blank lines', '\n'.repeat(100_000)],
+    ['many private key headers without an end line', '-----BEGIN RSA PRIVATE KEY-----\nMII\n'.repeat(40_000)]
   ])('stays fast on %s', (_name, input) => {
     const started = performance.now();
     redactSensitive(input);

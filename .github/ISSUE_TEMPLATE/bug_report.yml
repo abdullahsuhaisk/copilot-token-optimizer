@@ -1,0 +1,71 @@
+name: Bug report
+description: Something does not work as described in the README.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem.
+        **Security problem?** Do not open an issue; use the private report described in [SECURITY.md](https://github.com/abdullahsuhaisk/copilot-token-optimizer/blob/main/SECURITY.md).
+        **Never paste real secrets, keys, e-mail or IP addresses.** Replace them with fake values of the same shape.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+      placeholder: |
+        1. Asked Copilot (Agent mode) to read src/app.ts
+        2. read_file_optimized returned ...
+        3. Expected ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: sample
+    attributes:
+      label: Smallest input that shows the problem
+      description: A short text or file content, with fake values only. Leave empty if the problem is not about a specific input.
+      render: text
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Optimization (comments, blank or repeated lines)
+        - Redaction (secrets, IP/MAC, e-mail)
+        - Reading files (read_file_optimized)
+        - Status bar or savings report
+        - Setup / Copilot does not use the tools
+        - Other MCP client (Claude Code, Claude Desktop, Cursor, ...)
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: extension-version
+    attributes:
+      label: Extension version
+      description: Extensions view → AI Token Optimizer, or `code --list-extensions --show-versions`.
+      placeholder: "0.0.12"
+    validations:
+      required: true
+
+  - type: input
+    id: vscode-version
+    attributes:
+      label: VS Code version and operating system
+      description: Help → About.
+      placeholder: "VS Code 1.106.0, macOS 15.2"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Output panel → **AI Token Optimizer**, and the MCP server log (Command Palette → **MCP: List Servers** → AI Token Optimizer → **Show Output**).
+        The server logs only token counts, never payload text, but check before pasting.
+      render: text

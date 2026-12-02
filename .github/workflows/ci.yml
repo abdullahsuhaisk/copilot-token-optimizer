@@ -29,3 +29,6 @@ jobs:
 
       # Compiles, type-checks src and test, lints, then runs the unit tests.
       - run: npm test
+
+      # Builds the bundle that ships and runs it over stdio without node_modules.
+      - run: npm run test:bundle

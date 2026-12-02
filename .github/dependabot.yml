@@ -1,0 +1,30 @@
+# Keeps dependencies and the GitHub Actions used by the workflows up to date.
+# Security updates are opened as soon as an advisory is published; regular
+# version updates are grouped into one pull request per week and ecosystem.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      runtime:
+        dependency-type: production
+      dev-tools:
+        dependency-type: development
+    ignore:
+      # Must stay at the minimum supported VS Code (engines.vscode); bumping
+      # it would let the compiler accept APIs older VS Code builds lack.
+      - dependency-name: "@types/vscode"
+      # Matches the Node.js version the extension is developed and tested with.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

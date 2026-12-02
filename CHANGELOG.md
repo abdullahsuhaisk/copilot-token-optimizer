@@ -6,6 +6,56 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [Unreleased]
 
+### Fixed
+
+- Changing `aiTokenOptimizer.aiCreditInputPricePerMillionUsd` now updates the
+  status bar and the report at once. The extension also tells VS Code that the
+  server definition changed, so the next server start uses the new price and
+  the currently open folder.
+- A text containing a special-token marker such as `<|endoftext|>` no longer
+  makes `optimize_context` and `read_file_optimized` fail; the marker is
+  counted as ordinary text.
+- When several windows found the same stale stats lock at once, more than one
+  of them could enter the critical section and overwrite another's update.
+  Only one waiter may now delete a stale lock, after checking it again.
+- Masking private keys no longer takes quadratic time when a text has many
+  `-----BEGIN … PRIVATE KEY-----` lines without an END line.
+- An empty file named `0.0.11`, committed by mistake, is removed; it was part
+  of the 0.0.12 package.
+- `npm run publish:github` runs `npm version patch` (it called a non-existent
+  `gh npm` command).
+
+### Changed
+
+- AI-credit estimates are computed from the token totals at the current price
+  each time they are shown, so they always match the single "estimate rate"
+  the reports print. Earlier versions added up each call's estimate at the
+  price of that moment.
+- The package is now an esbuild bundle: about 1.8 MB and 12 files instead of
+  12.8 MB and 1,889 files, with `out/THIRD_PARTY_NOTICES.txt` for the bundled
+  packages. Token counting uses `tiktoken/lite` with only the `o200k_base`
+  encoding, which produces the same tokens.
+- Updated `@modelcontextprotocol/sdk` to 1.32 and `zod` to 4. `npm audit` now
+  reports no vulnerable packages (it reported 25, 10 of them among the
+  packaged dependencies). The tools' input schemas are unchanged apart from no
+  longer listing `additionalProperties: false`; unknown arguments are still
+  ignored.
+- The README's Copilot setup section sits right after the quick start and has
+  a "check it" step. The recommended project instructions ask Copilot to
+  prefer the optimizer's tools rather than always use them.
+
+### Added
+
+- `npm run bundle` and `npm run test:bundle`, a smoke test that runs the
+  packaged MCP server over stdio from a folder without `node_modules`. CI and
+  the release workflow run it before publishing.
+- `SECURITY.md`, issue forms for bugs and feature requests, Dependabot for npm
+  and GitHub Actions, Marketplace keywords and a gallery banner, and a
+  `.gitattributes` that keeps the HTML guides out of GitHub's language
+  statistics.
+
+## [0.0.12] - 2026-11-27
+
 ### Changed
 
 - The README is redesigned for the Marketplace page: a centered title with

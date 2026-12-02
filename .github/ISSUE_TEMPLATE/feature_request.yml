@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest an improvement, a new language or a new secret format to mask.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the situation, not only the solution. For example "Kotlin comments are not removed" or "tokens from service X are not masked".
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to happen?
+      description: |
+        For a new secret format, describe its shape with a **fake** example (prefix, length, characters).
+        **Never paste a real secret.**
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered

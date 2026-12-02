@@ -32,8 +32,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const statsFilePath = join(context.globalStorageUri.fsPath, 'stats.json');
   const inputPrice = createInputPriceProvider();
   const statsView = new StatsView(statsFilePath, inputPrice, outputChannel);
+  const serverDefinitionChanged = new vscode.EventEmitter<void>();
 
-  context.subscriptions.push(statsView);
+  context.subscriptions.push(statsView, serverDefinitionChanged);
   await vscode.workspace.fs.createDirectory(context.globalStorageUri);
   await statsView.refresh();
   statsView.show();
@@ -46,8 +47,19 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         void statsView.refresh();
       }
     }),
+    // The server gets the price and the folder through its environment.
+    // VS Code keeps a running server as it is, but uses the updated
+    // definition the next time it starts the server.
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration(`${CONFIGURATION_SECTION}.${INPUT_PRICE_SETTING}`)) {
+        void statsView.refresh();
+        serverDefinitionChanged.fire();
+      }
+    }),
+    vscode.workspace.onDidChangeWorkspaceFolders(() => serverDefinitionChanged.fire()),
     vscode.commands.registerCommand(SHOW_STATS_COMMAND, () => statsView.showDetails()),
     vscode.lm.registerMcpServerDefinitionProvider(PROVIDER_ID, {
+      onDidChangeMcpServerDefinitions: serverDefinitionChanged.event,
       provideMcpServerDefinitions: () => [
         createServerDefinition(context, statsFilePath, inputPrice)
       ]

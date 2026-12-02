@@ -52,9 +52,7 @@ async function acquireLock(lockPath: string, options: Required<LockOptions>): Pr
     }
 
     // A lock left behind by a crashed process is reclaimed after a while.
-    const stat = await fs.stat(lockPath).catch(() => undefined);
-    if (stat && Date.now() - stat.mtimeMs > options.staleMs) {
-      await fs.rm(lockPath, { recursive: true, force: true });
+    if (await reclaimIfStale(lockPath, options.staleMs)) {
       continue;
     }
     if (Date.now() > deadline) {
@@ -62,4 +60,49 @@ async function acquireLock(lockPath: string, options: Required<LockOptions>): Pr
     }
     await new Promise((resolve) => setTimeout(resolve, options.retryMs));
   }
+}
+
+/**
+ * Removes the lock at `lockPath` if it is older than `staleMs`; returns whether
+ * it did.
+ *
+ * Several waiters often notice the same stale lock at once. If each of them
+ * deleted `lockPath`, a late delete could remove the fresh lock another waiter
+ * had just taken, and both would enter the critical section. So only the
+ * waiter holding a second, short-lived lock may delete it, and it checks
+ * again that the lock is still stale right before doing so.
+ */
+async function reclaimIfStale(lockPath: string, staleMs: number): Promise<boolean> {
+  if (!(await isStale(lockPath, staleMs))) {
+    return false;
+  }
+
+  const reclaimPath = `${lockPath}.reclaim`;
+  try {
+    await fs.mkdir(reclaimPath);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'EEXIST') {
+      throw err;
+    }
+    // Another waiter is reclaiming. Clean up after one that crashed while doing so.
+    if (await isStale(reclaimPath, staleMs)) {
+      await fs.rm(reclaimPath, { recursive: true, force: true });
+    }
+    return false;
+  }
+
+  try {
+    if (!(await isStale(lockPath, staleMs))) {
+      return false;
+    }
+    await fs.rm(lockPath, { recursive: true, force: true });
+    return true;
+  } finally {
+    await fs.rm(reclaimPath, { recursive: true, force: true });
+  }
+}
+
+async function isStale(path: string, staleMs: number): Promise<boolean> {
+  const stat = await fs.stat(path).catch(() => undefined);
+  return stat !== undefined && Date.now() - stat.mtimeMs > staleMs;
 }

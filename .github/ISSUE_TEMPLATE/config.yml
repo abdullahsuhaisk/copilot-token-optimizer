@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/abdullahsuhaisk/copilot-token-optimizer/security/advisories/new
+    about: Please report security problems privately, not as a public issue.
+  - name: Setup and usage guide
+    url: https://github.com/abdullahsuhaisk/copilot-token-optimizer#readme
+    about: Installing the extension, making Copilot use the tools and other MCP clients.

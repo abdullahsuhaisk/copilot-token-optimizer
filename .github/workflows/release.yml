@@ -50,5 +50,7 @@ jobs:
 
       - run: npm test
 
+      - run: npm run test:bundle
+
       # --oidc exists in vsce 4.x (3.9.2 lacks it), which needs Node 22; the version is pinned.
       - run: npx --yes @vscode/vsce@4.1.1 publish --oidc

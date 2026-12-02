@@ -52,6 +52,30 @@ describe('withFileLock', () => {
     expect(await withFileLock(target, () => Promise.resolve('ok'))).toBe('ok');
   });
 
+  it('lets only one waiter in when many find the same stale lock at once', async () => {
+    // Without care, a late waiter deletes the fresh lock an earlier one just
+    // took. The interleaving is timing-dependent, so try several times.
+    for (let round = 0; round < 10; round++) {
+      await mkdir(`${target}.lock`);
+      const longAgo = new Date(Date.now() - 60_000);
+      await utimes(`${target}.lock`, longAgo, longAgo);
+
+      let running = 0;
+      let peak = 0;
+      await Promise.all(
+        Array.from({ length: 8 }, () =>
+          withFileLock(target, async () => {
+            running++;
+            peak = Math.max(peak, running);
+            await sleep(5);
+            running--;
+          })
+        )
+      );
+      expect(peak).toBe(1);
+    }
+  });
+
   it('gives up when a fresh lock is never released', async () => {
     await mkdir(`${target}.lock`);
 

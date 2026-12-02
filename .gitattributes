@@ -1,0 +1,8 @@
+# GitHub's language statistics: the self-contained HTML guides are
+# documentation, so the repository is reported as TypeScript.
+visual-guide/** linguist-documentation
+docs/** linguist-documentation
+
+# Exported pictures and slide decks are binary; never diff or merge them as text.
+*.png binary
+*.pptx binary

@@ -14,9 +14,21 @@ vi.mock('vscode', () => {
       public env: Record<string, string | number | null>
     ) {}
   }
+  class EventEmitter<T> {
+    private readonly listeners: Array<(value: T) => void> = [];
+    readonly event = (listener: (value: T) => void) => {
+      this.listeners.push(listener);
+      return { dispose: vi.fn() };
+    };
+    fire(value: T): void {
+      this.listeners.forEach((listener) => listener(value));
+    }
+    dispose = vi.fn();
+  }
   const disposable = () => ({ dispose: vi.fn() });
   return {
     McpStdioServerDefinition,
+    EventEmitter,
     RelativePattern: class {},
     Uri: {
       file: (fsPath: string) => ({ fsPath }),
@@ -27,6 +39,8 @@ vi.mock('vscode', () => {
       getConfiguration: vi.fn(() => ({
         get: (_key: string, defaultValue: number) => defaultValue
       })),
+      onDidChangeConfiguration: vi.fn(disposable),
+      onDidChangeWorkspaceFolders: vi.fn(disposable),
       fs: { createDirectory: vi.fn().mockResolvedValue(undefined) },
       createFileSystemWatcher: vi.fn(() => ({
         onDidCreate: vi.fn(disposable),
@@ -187,6 +201,49 @@ describe('status bar savings', () => {
         '$(zap) Reply 10 added tokens · ~0.001 AI credits added · $(shield) 0 redacted'
       );
     } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('applies a new price setting at once and gives the server the new definition', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'ai-token-optimizer-'));
+    const getConfiguration = vi.mocked(vscode.workspace.getConfiguration);
+    try {
+      await writeFile(join(directory, 'stats.json'), JSON.stringify({
+        calls: 1,
+        responseCalls: 1,
+        totalSavedTokens: 300,
+        totalNetSavedTokens: 200,
+        // Written by an older version at a different price; must not be shown.
+        totalEstimatedNetSavedAICredits: 99
+      }));
+      const { statusBar } = await startExtension(directory);
+      expect(statusBar.text).toBe('$(zap) Reply 200 saved tokens · ~0.02 AI credits · $(shield) 0 redacted');
+
+      const provider = vi.mocked(vscode.lm.registerMcpServerDefinitionProvider).mock.calls.at(-1)?.[1];
+      const onSettingChange = vi.mocked(vscode.workspace.onDidChangeConfiguration).mock.calls.at(-1)?.[0];
+      if (!provider?.onDidChangeMcpServerDefinitions || !onSettingChange) {
+        throw new Error('Extension does not react to setting changes.');
+      }
+      const definitionChanged = vi.fn();
+      provider.onDidChangeMcpServerDefinitions(definitionChanged);
+
+      getConfiguration.mockReturnValue({ get: () => 5 } as never);
+      onSettingChange({ affectsConfiguration: () => false });
+      expect(definitionChanged).not.toHaveBeenCalled();
+
+      onSettingChange({ affectsConfiguration: (section: string) => section === 'aiTokenOptimizer.aiCreditInputPricePerMillionUsd' });
+      await vi.waitFor(() =>
+        expect(statusBar.text).toBe('$(zap) Reply 200 saved tokens · ~0.1 AI credits · $(shield) 0 redacted')
+      );
+      expect(definitionChanged).toHaveBeenCalledOnce();
+      const token = { isCancellationRequested: false, onCancellationRequested: vi.fn() } as never;
+      const [definition] = (await provider.provideMcpServerDefinitions(token)) as vscode.McpStdioServerDefinition[];
+      expect(definition.env.AI_CREDIT_INPUT_PRICE_PER_MILLION_USD).toBe('5');
+    } finally {
+      getConfiguration.mockImplementation(() => ({
+        get: (_key: string, defaultValue: number) => defaultValue
+      }) as never);
       await rm(directory, { recursive: true, force: true });
     }
   });

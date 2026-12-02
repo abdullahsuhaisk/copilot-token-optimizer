@@ -227,7 +227,7 @@ Restart or reload the client after saving its configuration. The three tools (`o
 ### ⚠️ Known limitations
 
 - Optimization only happens at the MCP tool-output boundary; VS Code currently has no API to transparently rewrite Copilot's own prompt, so the model's direct input cannot be altered.
-- AI Credits are an estimate based on uncached input-token price, not Copilot billing data. Set `aiTokenOptimizer.aiCreditInputPricePerMillionUsd` to the input price for your model; actual usage can differ due to model choice and cached tokens.
+- AI Credits are an estimate based on uncached input-token price, not Copilot billing data. Set `aiTokenOptimizer.aiCreditInputPricePerMillionUsd` to the input price for your model; actual usage can differ due to model choice and cached tokens. A new price re-estimates all saved tokens at once, in the status bar and the report. A running MCP server keeps the price it was started with for `get_token_stats` until it restarts (**MCP: List Servers** → AI Token Optimizer → **Restart Server**).
 - Stats are stored in `stats.json` inside the extension's global storage directory, shared by all VS Code windows, and show the cumulative total across projects. Complete-reply measurements start with calls from version 0.0.8; older records remain in payload-only totals because they did not store the reply summary. When older calls exist, the status bar shows all-time **Payload** totals separately from measured **Reply** totals. These totals overlap and must not be added; exact net reply savings cannot be reconstructed for older calls.
 - Repeated-line folding (`line  (x3)`) only applies when `languageId` is `log` or `plaintext`. `optimize_context` leaves other text unfolded, so pass `languageId: "log"` for logs and terminal output.
 - Each optimized reply starts with a one-line summary (about 19 tokens, more when values were masked), and it is left out when nothing changed. A file that shrinks by less than the summary costs ends with a net increase, which the status bar shows as "added".
@@ -331,10 +331,15 @@ npm install
 | `npm test`             | Runs the Vitest unit tests once.                   |
 | `npm run test:watch`   | Runs Vitest in watch mode.                         |
 | `npm run pretest`      | Compile + type-check + lint (runs before tests).   |
+| `npm run bundle`       | Bundles the extension and the MCP server into `out/` with esbuild. |
+| `npm run test:bundle`  | Builds the production bundle and runs it over stdio without `node_modules`. |
 | `npm run package`      | Builds the `.vsix` package (`vsce package`).       |
-| `npm run publish:vsce` | Runs the tests, then publishes (`vsce publish`).   |
+| `npm run publish:vs`   | Runs both test suites, then publishes from your machine (`vsce publish`). |
+| `npm run publish:github` | Runs the tests, bumps the patch version and pushes the tag; GitHub Actions publishes it. |
 
-Pushing a `vX.Y.Z` tag that matches `package.json` publishes a release through GitHub Actions (`.github/workflows/release.yml`): the code is tested and published with Marketplace Trusted Publishing, so no token is stored. `package` and `publish:vsce` need `vsce` on your `PATH` (`npm install -g @vscode/vsce`).
+The package contains only the bundle: `out/extension.js`, `out/mcp-server.js`, tiktoken's WASM binary and `out/THIRD_PARTY_NOTICES.txt` (about 1.8 MB, no `node_modules`). `compile` and `watch` stay on plain `tsc` for development and tests; `vscode:prepublish` builds the bundle.
+
+Pushing a `vX.Y.Z` tag that matches `package.json` publishes a release through GitHub Actions (`.github/workflows/release.yml`): the code is tested and published with Marketplace Trusted Publishing, so no token is stored. `package` and `publish:vs` need `vsce` on your `PATH` (`npm install -g @vscode/vsce`).
 
 </details>
 
@@ -552,7 +557,7 @@ Yapılandırmayı kaydettikten sonra istemciyi yeniden başlatın veya MCP sunuc
 ### ⚠️ Bilinen sınırlamalar
 
 - Optimizasyon yalnızca MCP araç çıktısı seviyesinde uygulanır; VS Code şu an Copilot'un kendi prompt'unu şeffaf biçimde yeniden yazmak için bir API sunmadığından, doğrudan model girişini değiştirmek mümkün değildir.
-- AI Credits değeri, önbelleksiz giriş-token fiyatına dayalı bir tahmindir; Copilot fatura verisi değildir. `aiTokenOptimizer.aiCreditInputPricePerMillionUsd` ayarını kullandığınız modelin giriş-token fiyatına göre düzenleyin; model ve önbellek kullanımı gerçek tutarı değiştirebilir.
+- AI Credits değeri, önbelleksiz giriş-token fiyatına dayalı bir tahmindir; Copilot fatura verisi değildir. `aiTokenOptimizer.aiCreditInputPricePerMillionUsd` ayarını kullandığınız modelin giriş-token fiyatına göre düzenleyin; model ve önbellek kullanımı gerçek tutarı değiştirebilir. Yeni bir fiyat, kazanılan tüm tokenları durum çubuğunda ve raporda hemen yeniden hesaplar. Çalışan MCP sunucusu ise `get_token_stats` için, yeniden başlayana kadar başlatıldığı fiyatı kullanır (**MCP: List Servers** → AI Token Optimizer → **Restart Server**).
 - İstatistikler, eklentinin global storage dizinindeki `stats.json` dosyasında saklanır; tüm VS Code pencereleri bu dosyayı paylaşır ve projeler genelindeki toplamı gösterir. Tam yanıt ölçümleri 0.0.8 sürümündeki çağrılarla başlar; eski kayıtlar yanıt özetini içermediğinden içerik ölçümü olarak korunur. Eski çağrılar varsa durum çubuğu tüm çağrıların **Payload** toplamını ölçülmüş **Reply** toplamından ayrı gösterir. Bu toplamlar örtüşür ve toplanmamalıdır; eski çağrıların net yanıt tasarrufu sonradan hesaplanamaz.
 - Tekrar eden satırları katlama (`satır  (x3)`) yalnızca `languageId` değeri `log` veya `plaintext` olduğunda uygulanır. `optimize_context` diğer metinleri katlamaz; bu yüzden loglar ve terminal çıktıları için `languageId: "log"` verin.
 - Her optimize yanıt tek satırlık bir özetle başlar (yaklaşık 19 token; değer maskelendiyse biraz daha fazla) ve hiçbir şey değişmediyse bu satır eklenmez. Özetin maliyetinden daha az küçülen bir dosya net artışla biter; durum çubuğu bunu "added" olarak gösterir.
@@ -656,10 +661,15 @@ npm install
 | `npm test`             | Vitest ile birim testlerini tek seferlik çalıştırır.   |
 | `npm run test:watch`   | Vitest'i izleme modunda çalıştırır.                    |
 | `npm run pretest`      | Derleme + tip kontrolü + lint (testten önce çalışır).  |
+| `npm run bundle`       | Eklentiyi ve MCP sunucusunu esbuild ile `out/` altında paketler. |
+| `npm run test:bundle`  | Üretim paketini oluşturur ve `node_modules` olmadan stdio üzerinden çalıştırır. |
 | `npm run package`      | `.vsix` paketini oluşturur (`vsce package`).           |
-| `npm run publish:vsce` | Testleri çalıştırır, ardından yayınlar (`vsce publish`). |
+| `npm run publish:vs`   | İki test takımını çalıştırır, ardından kendi makinenizden yayınlar (`vsce publish`). |
+| `npm run publish:github` | Testleri çalıştırır, yama sürümünü artırır ve etiketi push'lar; yayını GitHub Actions yapar. |
 
-`package.json` ile eşleşen bir `vX.Y.Z` etiketi push'lamak sürümü GitHub Actions ile yayınlar (`.github/workflows/release.yml`): kod test edilir ve Marketplace Trusted Publishing ile yayınlanır, yani hiçbir token saklanmaz. `package` ve `publish:vsce` için `vsce` komutu `PATH`'te olmalıdır (`npm install -g @vscode/vsce`).
+Paket yalnızca bundle'ı içerir: `out/extension.js`, `out/mcp-server.js`, tiktoken'ın WASM dosyası ve `out/THIRD_PARTY_NOTICES.txt` (yaklaşık 1,8 MB, `node_modules` yok). `compile` ve `watch` geliştirme ve testler için düz `tsc` olarak kalır; bundle'ı `vscode:prepublish` oluşturur.
+
+`package.json` ile eşleşen bir `vX.Y.Z` etiketi push'lamak sürümü GitHub Actions ile yayınlar (`.github/workflows/release.yml`): kod test edilir ve Marketplace Trusted Publishing ile yayınlanır, yani hiçbir token saklanmaz. `package` ve `publish:vs` için `vsce` komutu `PATH`'te olmalıdır (`npm install -g @vscode/vsce`).
 
 </details>
 
@@ -877,7 +887,7 @@ Dopo aver salvato la configurazione, riavvia il client o ricarica i server MCP. 
 ### ⚠️ Limitazioni note
 
 - L'ottimizzazione avviene solo al confine dell'output degli strumenti MCP; VS Code al momento non offre un'API per riscrivere in modo trasparente il prompt di Copilot, quindi l'input diretto del modello non può essere modificato.
-- Gli AI Credits sono una stima basata sul prezzo dei token di input non memorizzati nella cache, non sui dati di fatturazione Copilot. Imposta `aiTokenOptimizer.aiCreditInputPricePerMillionUsd` in base al prezzo del modello; il modello e i token nella cache possono modificare il consumo effettivo.
+- Gli AI Credits sono una stima basata sul prezzo dei token di input non memorizzati nella cache, non sui dati di fatturazione Copilot. Imposta `aiTokenOptimizer.aiCreditInputPricePerMillionUsd` in base al prezzo del modello; il modello e i token nella cache possono modificare il consumo effettivo. Un nuovo prezzo ricalcola subito tutti i token risparmiati, nella barra di stato e nel report. Un server MCP in esecuzione usa per `get_token_stats` il prezzo con cui è stato avviato finché non viene riavviato (**MCP: List Servers** → AI Token Optimizer → **Restart Server**).
 - Le statistiche sono salvate in `stats.json` nella directory di global storage dell'estensione, sono condivise da tutte le finestre di VS Code e mostrano il totale cumulativo tra i progetti. Le misurazioni della risposta completa iniziano con le chiamate dalla versione 0.0.8; i dati precedenti restano nei totali del solo contenuto perché non includevano il riepilogo della risposta. Se esistono chiamate precedenti, la barra di stato mostra i totali **Payload** complessivi separatamente dai totali **Reply** misurati. Questi totali si sovrappongono e non vanno sommati; il risparmio netto esatto delle risposte precedenti non può essere ricostruito.
 - La compattazione delle righe ripetute (`riga  (x3)`) si applica solo quando `languageId` è `log` o `plaintext`. `optimize_context` non compatta gli altri testi, quindi passa `languageId: "log"` per log e output del terminale.
 - Ogni risposta ottimizzata inizia con una riga di riepilogo (circa 19 token, di più se dei valori sono stati mascherati), omessa quando nulla è cambiato. Un file che si riduce meno del costo del riepilogo finisce con un aumento netto, che la barra di stato mostra come "added".
@@ -981,10 +991,15 @@ npm install
 | `npm test`             | Esegue i test unitari Vitest una volta.                |
 | `npm run test:watch`   | Esegue Vitest in modalità watch.                       |
 | `npm run pretest`      | Compilazione + controllo dei tipi + lint (eseguito prima dei test). |
+| `npm run bundle`       | Raggruppa l'estensione e il server MCP in `out/` con esbuild. |
+| `npm run test:bundle`  | Crea il bundle di produzione e lo esegue via stdio senza `node_modules`. |
 | `npm run package`      | Crea il pacchetto `.vsix` (`vsce package`).            |
-| `npm run publish:vsce` | Esegue i test e poi pubblica (`vsce publish`).         |
+| `npm run publish:vs`   | Esegue entrambe le suite di test, poi pubblica dalla tua macchina (`vsce publish`). |
+| `npm run publish:github` | Esegue i test, incrementa la versione patch e invia il tag; la pubblicazione avviene tramite GitHub Actions. |
 
-Il push di un tag `vX.Y.Z` coerente con `package.json` pubblica una release tramite GitHub Actions (`.github/workflows/release.yml`): il codice viene testato e pubblicato con il Trusted Publishing del Marketplace, quindi nessun token viene salvato. `package` e `publish:vsce` richiedono `vsce` nel `PATH` (`npm install -g @vscode/vsce`).
+Il pacchetto contiene solo il bundle: `out/extension.js`, `out/mcp-server.js`, il binario WASM di tiktoken e `out/THIRD_PARTY_NOTICES.txt` (circa 1,8 MB, senza `node_modules`). `compile` e `watch` restano su `tsc` per sviluppo e test; il bundle viene creato da `vscode:prepublish`.
+
+Il push di un tag `vX.Y.Z` coerente con `package.json` pubblica una release tramite GitHub Actions (`.github/workflows/release.yml`): il codice viene testato e pubblicato con il Trusted Publishing del Marketplace, quindi nessun token viene salvato. `package` e `publish:vs` richiedono `vsce` nel `PATH` (`npm install -g @vscode/vsce`).
 
 </details>
 

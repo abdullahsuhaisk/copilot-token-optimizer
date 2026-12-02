@@ -35,6 +35,30 @@ describe('readStats', () => {
       await rm(directory, { recursive: true, force: true });
     }
   });
+
+  it('derives the credit estimates from the token totals at the price it is given', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'ai-token-optimizer-'));
+    const filePath = join(directory, 'stats.json');
+    try {
+      // Credits stored at another price (or by an older version) are ignored.
+      await writeFile(
+        filePath,
+        JSON.stringify({
+          totalSavedTokens: 25,
+          totalEstimatedSavedAICredits: 99,
+          totalNetSavedTokens: 10,
+          totalEstimatedNetSavedAICredits: 99
+        })
+      );
+
+      const stats = await readStats(filePath, 2);
+
+      expect(stats.totalEstimatedSavedAICredits).toBe(estimateSavedAICredits(25, 2));
+      expect(stats.totalEstimatedNetSavedAICredits).toBe(estimateSavedAICredits(10, 2));
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('recordSavings', () => {
